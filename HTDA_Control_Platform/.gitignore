@@ -1,0 +1,9 @@
+# Teckin / Tuya local secrets — never commit
+smart_socket/device.json
+
+# Plate reader COM trace (local only)
+logs/
+tinytuya.json
+devices.json
+snapshot.json
+tuya-raw.json

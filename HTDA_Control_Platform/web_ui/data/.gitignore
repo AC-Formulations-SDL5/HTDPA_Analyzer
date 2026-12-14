@@ -1,0 +1,15 @@
+experiments.json
+carriage.json
+outlets.json
+power_timer.json
+plate_reader.json
+plate_reader.log
+plate_reader.log.*
+plate_reads/
+otentrons.json
+ot_current.json
+ot_runs/
+recordings/
+manual_flow.csv
+manual_flow.json
+*.json.tmp

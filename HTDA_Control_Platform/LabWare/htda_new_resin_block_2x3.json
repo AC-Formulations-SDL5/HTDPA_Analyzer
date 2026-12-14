@@ -1,0 +1,100 @@
+{
+    "ordering": [
+        ["A1", "B1", "C1"],
+        ["A2", "B2", "C2"]
+    ],
+    "brand": {
+        "brand": "HTDA",
+        "brandId": ["new_resin_block_2x3"]
+    },
+    "metadata": {
+        "displayName": "HTDA new resin block 2x3",
+        "displayCategory": "wellPlate",
+        "displayVolumeUnits": "µL",
+        "tags": []
+    },
+    "dimensions": {
+        "xDimension": 128.0,
+        "yDimension": 85.0,
+        "zDimension": 61.6
+    },
+    "wells": {
+        "A1": {
+            "depth": 20.8,
+            "totalLiquidVolume": 12,
+            "shape": "circular",
+            "diameter": 22.0,
+            "x": 50.0,
+            "y": 72.5,
+            "z": 40.8
+        },
+        "B1": {
+            "depth": 20.8,
+            "totalLiquidVolume": 12,
+            "shape": "circular",
+            "diameter": 22.0,
+            "x": 50.0,
+            "y": 42.5,
+            "z": 40.8
+        },
+        "C1": {
+            "depth": 20.8,
+            "totalLiquidVolume": 12,
+            "shape": "circular",
+            "diameter": 22.0,
+            "x": 50.0,
+            "y": 12.5,
+            "z": 40.8
+        },
+        "A2": {
+            "depth": 20.8,
+            "totalLiquidVolume": 12,
+            "shape": "circular",
+            "diameter": 22.0,
+            "x": 78.0,
+            "y": 72.5,
+            "z": 40.8
+        },
+        "B2": {
+            "depth": 20.8,
+            "totalLiquidVolume": 12,
+            "shape": "circular",
+            "diameter": 22.0,
+            "x": 78.0,
+            "y": 42.5,
+            "z": 40.8
+        },
+        "C2": {
+            "depth": 20.8,
+            "totalLiquidVolume": 12,
+            "shape": "circular",
+            "diameter": 22.0,
+            "x": 78.0,
+            "y": 12.5,
+            "z": 40.8
+        }
+    },
+    "groups": [
+        {
+            "metadata": {
+                "wellBottomShape": "u"
+            },
+            "wells": ["A1", "B1", "C1", "A2", "B2", "C2"]
+        }
+    ],
+    "parameters": {
+        "format": "irregular",
+        "quirks": [],
+        "isTiprack": false,
+        "isMagneticModuleCompatible": false,
+        "loadName": "htda_new_resin_block_2x3"
+    },
+    "namespace": "custom_beta",
+    "version": 1,
+    "schemaVersion": 2,
+    "cornerOffsetFromSlot": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+    }
+}

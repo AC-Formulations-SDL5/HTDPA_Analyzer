@@ -1,0 +1,13 @@
+[Unit]
+Description=HTDA camera stream
+After=local-fs.target
+
+[Service]
+User=camera
+WorkingDirectory=/home/camera
+ExecStart=/usr/bin/python3 /home/camera/stream.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTDA &mdash; Real-Time Monitoring</title>
+<script>
+(function () {
+  function storeGet(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function storeSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+  function resolvedTheme(pref) {
+    if (pref === 'dark' || pref === 'light') return pref;
+    try {
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+      if (window.matchMedia('(prefers-color-scheme: light)').matches) return 'light';
+    } catch (e) {}
+    return 'dark';
+  }
+  var params = new URLSearchParams(location.search);
+  var qfx = params.get('fx');
+  if (qfx === 'low' || qfx === 'high') storeSet('htda.fx', qfx);
+  var qtheme = params.get('theme');
+  if (qtheme === 'dark' || qtheme === 'light' || qtheme === 'auto') storeSet('htda.theme', qtheme);
+  var storedFx = storeGet('htda.fx');
+  var fx = storedFx === 'high' ? 'high' : 'low';
+  var themePref = storeGet('htda.theme') || 'auto';
+  if (themePref !== 'dark' && themePref !== 'light' && themePref !== 'auto') themePref = 'auto';
+  var theme = resolvedTheme(themePref);
+  document.documentElement.setAttribute('data-fx', fx);
+  document.documentElement.setAttribute('data-theme', theme);
+  window.HTDA_FX = {
+    fx: fx,
+    theme: theme,
+    themePref: themePref,
+    isLow: function () { return this.fx !== 'high'; },
+    setFx: function (value) {
+      var next = value === 'high' ? 'high' : 'low';
+      storeSet('htda.fx', next);
+      this.fx = next;
+      document.documentElement.setAttribute('data-fx', next);
+      window.dispatchEvent(new CustomEvent('htda:fxchange'));
+    },
+    setTheme: function (value) {
+      var pref = value === 'dark' || value === 'light' || value === 'auto' ? value : 'auto';
+      storeSet('htda.theme', pref);
+      this.themePref = pref;
+      this.theme = resolvedTheme(pref);
+      document.documentElement.setAttribute('data-theme', this.theme);
+      window.dispatchEvent(new CustomEvent('htda:fxchange'));
+    }
+  };
+})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14V9"/><circle cx="12" cy="14" r="7"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+  <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M4 16l6-6 4 4 6-7"/><path d="M14 7h6v6"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 19V10M12 19V5M19 19v-7"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.31L4.69 19.38A2 2 0 0 0 6.44 22h11.12a2 2 0 0 0 1.75-2.62L14 9.31V2h-4z"/><line x1="8.5" y1="2" x2="15.5" y2="2"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><line x1="12" y1="3" x2="12" y2="7"/><circle cx="9" cy="13" r="1.5"/><circle cx="15" cy="13" r="1.5"/><line x1="9" y1="17" x2="15" y2="17"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+  <symbol id="i-pump" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M8 8V4h8v4"/><circle cx="12" cy="14" r="2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.85c.66-.8 1.1-1.92.98-3.04-1 .04-2.18.67-2.88 1.48-.6.69-1.13 1.83-1 2.93 1.12.09 2.24-.57 2.9-1.37z"/></symbol>
+  <symbol id="i-android" viewBox="0 0 24 24"><path d="M5 16c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V9H5v7zm2.5-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm-1.8-6.8 1.1-1.9a.5.5 0 0 0-.87-.5L13.8 4.7a7.6 7.6 0 0 0-3.6 0L9.07 2.8a.5.5 0 0 0-.87.5l1.1 1.9A6.98 6.98 0 0 0 5 9h14a6.98 6.98 0 0 0-4.3-3.8z"/></symbol>
+</svg>
+
+<div class="topbar">
+  <div class="topbar-title">
+    <h1>HTD/PA Platform &mdash; Real-Time Monitoring</h1>
+    <div class="sub">Oscillatory Flow Index (OFI) Live Transcript</div>
+  </div>
+  <nav class="tab-strip" aria-label="Dashboard sections">
+    <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
+    <span class="tab-cluster">
+      <button type="button" class="tab-btn active" data-tab="home" id="tabHome">Home</button>
+      <button type="button" class="tab-btn" data-tab="camera" id="tabCamera">Livestream</button>
+    </span>
+    <span class="tab-cluster">
+      <button type="button" class="tab-btn" data-tab="reader" id="tabReader">Plate Reader</button>
+      <button type="button" class="tab-btn" data-tab="otentrons" id="tabOtentrons">Opentrons</button>
+    </span>
+    <span class="tab-cluster">
+      <button type="button" class="tab-btn" data-tab="process" id="tabProcess">Process Data</button>
+      <button type="button" class="tab-btn" data-tab="history" id="tabHistory">History</button>
+    </span>
+    <span class="tab-cluster">
+      <button type="button" class="tab-btn" data-tab="demo" id="tabDemo">Demo</button>
+    </span>
+  </nav>
+  <div class="topbar-right">
+    <div class="status-cluster">
+      <div class="pill"><span class="dot stopped" id="statusDot"></span><span id="statusText">STOPPED</span></div>
+      <div class="pill" title="Opentrons OT-2"><span class="dot stopped" id="otLinkDot"></span><span id="otLinkText">OT Disconnected</span></div>
+      <div class="pill" id="flowLinkPill" title="Flow-sensor board"><span class="dot stopped" id="flowLinkDot"></span><span id="flowLinkText">Flow …</span></div>
+      <div class="pill" id="sensorLinkPill" title="Flow channels CH1–CH4">
+        <span class="sensor-dots" aria-hidden="true">
+          <span class="dot stopped" id="sensorDot1"></span>
+          <span class="dot stopped" id="sensorDot2"></span>
+          <span class="dot stopped" id="sensorDot3"></span>
+          <span class="dot stopped" id="sensorDot4"></span>
+        </span>
+        <span id="sensorLinkText">Sensors …</span>
+      </div>
+      <div class="pill"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>&nbsp;Elapsed&nbsp;<span id="elapsedTime">00:00:00</span></div>
+      <div class="pill"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg>&nbsp;Experiment&nbsp;<span id="expTimeLabel">60:00 min</span></div>
+    </div>
+    <button type="button" class="btn btn-start btn-topbar" id="btnStartAll">Start</button>
+    <button type="button" class="btn btn-stop btn-topbar hidden" id="btnStopAll" disabled>Stop</button>
+    <div class="object-mode-switch" title="Both modes use the flat console. Low Object skips motion for the Raspberry Pi.">
+      <span class="object-mode-label" data-mode="low">Low Object</span>
+      <label class="object-mode-toggle">
+        <input type="checkbox" id="objectModeToggle">
+        <span class="object-mode-slider"></span>
+      </label>
+      <span class="object-mode-label" data-mode="high">High Object</span>
+    </div>
+    <div class="topbar-switches" id="topbarSwitches">
+      <label class="role-switch" title="Checking power…">
+        <span>Heater</span>
+        <span class="dot stopped"></span>
+        <button type="button" class="switch" disabled aria-label="Heater power"></button>
+      </label>
+      <label class="role-switch" title="Checking power…">
+        <span>Pump</span>
+        <span class="dot stopped"></span>
+        <button type="button" class="switch" disabled aria-label="Pump power"></button>
+      </label>
+    </div>
+    <button type="button" class="pill pill-timer hidden" id="btnAutoOffChip" title="Open Power">Auto-off&nbsp;<span id="autoOffRemain">0:00:00</span></button>
+    <button type="button" class="iconbtn" id="btnPower" title="Power"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></button>
+    <button type="button" class="iconbtn" id="btnSettings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+    <div class="logos"><img src="logo.png" alt="Lab Logo"></div>
+  </div>
+  <div class="meniscus" id="runMeniscus" data-state="stopped" role="status" aria-label="Stopped"></div>
+</div>
+
+<div id="page-home" class="page-panel">
+<div class="kpi-strip">
+  <div class="card key-metrics-card">
+    <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span>Key metrics <span class="hint">(mean &plusmn; SD across active channels)</span></h2>
+    <div class="key-metrics">
+      <div id="keyMetrics" style="display:contents"></div>
+      <div class="metric-tile">
+        <span class="tile-icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg></span>
+        <div><div class="v" id="expTimeTileV">--:--</div><div class="l">Experiment Time (est.)</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="home-stack">
+
+  <div class="home-charts-row">
+    <div class="card fill-col home-live-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></span>Live Flow &amp; Temperature</h2>
+      <div class="card-body">
+        <div class="mini-legend" id="flow-legend"></div>
+        <div class="plot-container"><canvas id="flowrate-plot" class="plot-canvas"></canvas></div>
+        <div class="mini-legend" id="temp-legend"></div>
+        <div class="plot-container"><canvas id="temperature-plot" class="plot-canvas"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card fill-col home-summary-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg></span>Channel Summary <span class="hint">(updated every 1 s)</span></h2>
+      <div class="card-body">
+        <div class="tbl-wrap">
+          <table class="chan-table">
+            <thead><tr id="chanTableHead"></tr></thead>
+            <tbody id="chanTableBody"></tbody>
+          </table>
+        </div>
+        <details class="defs">
+          <summary>Definitions</summary>
+          <div class="def-list">
+            <div class="def-item"><b>Q<sub>corrected</sub> = k &middot; Q<sub>sensor</sub></b><span>k is the per-channel calibration factor, set in Settings</span></div>
+            <div class="def-item"><b>Q+ / Q-</b><span>positive/negative flow plateaus &mdash; mean of the upper/lower 10% of the corrected oscillatory signal</span></div>
+            <div class="def-item"><b>P&ndash;P = Q+ &minus; Q&minus;</b><span>peak-to-peak signal amplitude</span></div>
+            <div class="def-item"><b>Q ratio = |Q+| / |Q&minus;|</b><span>push&ndash;pull symmetry &mdash; ideal value is 1.0</span></div>
+            <div class="def-item"><b>CV<sub>signal</sub> / CV<sub>temp</sub></b><span>cycle-to-cycle coefficient of variation of the flow signal / inline temperature</span></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="record-bar card" id="recordBar">
+    <div class="record-bar-main">
+      <span class="title-ico" aria-hidden="true"><svg class="icon"><use href="#i-database"/></svg></span>
+      <div class="record-bar-title">
+        <span class="record-bar-heading">Flow CSV</span>
+        <span class="record-bar-sub" id="logHint">Saved on this lab PC · ESP streams live only</span>
+      </div>
+      <div class="record-bar-status">
+        <span class="v gray" id="logStatusV">IDLE</span>
+        <span id="recDot" class="recording-indicator hidden"></span>
+        <span class="v gray" id="logModeV">—</span>
+        <span class="record-meta" id="fileNameV">--</span>
+        <span class="record-meta" id="fileSizeV">--</span>
+        <span class="record-meta" id="logElapsedV">00:00:00</span>
+        <span class="record-meta hidden" id="sampleIntervalV">--</span>
+        <span class="record-meta hidden" id="nextSaveV">--</span>
+      </div>
+    </div>
+    <div class="record-bar-actions">
+      <button type="button" class="btn btn-start" id="btnRecordStart">Record flow</button>
+      <button type="button" class="btn btn-stop" id="btnRecordStop" disabled>Stop recording</button>
+      <a class="btn btn-export" id="btnViewLogs" href="/log.csv">Download run CSV</a>
+      <a class="btn btn-export" id="btnViewManualLogs" href="/api/record/manual.csv" style="opacity:.4;pointer-events:none">Independent CSV</a>
+    </div>
+  </div>
+
+  <details class="card pump-panel-collapse" id="pumpPanelDetails">
+    <summary class="pump-panel-summary">
+      <span class="title-ico" aria-hidden="true"><svg class="icon"><use href="#i-pump"/></svg></span>
+      <span class="pump-summary-title">Pump controls</span>
+      <span class="pump-summary-line" id="pumpSummaryLine">Idle · -- RPM · --</span>
+      <span class="pump-summary-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body pump-panel-body">
+      <div class="pump-panel">
+        <div class="kv-list">
+          <div class="kv"><span class="k">Mode</span><span class="v">RMSP V6 · One-Switch</span></div>
+          <div class="kv"><span class="k">Status</span><span class="v gray" id="pumpStatusV">Idle</span></div>
+          <div class="kv"><span class="k">Push–Pull RPM</span><span class="v" id="pumpRpmV">--</span></div>
+          <div class="kv"><span class="k">Live motor RPM</span><span class="v" id="pumpLiveRpmV">--</span></div>
+          <div class="kv"><span class="k">Stroke (from RX)</span><span class="v" id="topPosV">--</span></div>
+          <div class="kv"><span class="k">RX Home</span><span class="v" id="txHomeV">--</span></div>
+          <div class="kv"><span class="k">Position</span><span class="v" id="pumpPosV">--</span></div>
+          <div class="kv"><span class="k">Direction</span><span class="v" id="dirV">-</span></div>
+          <div class="kv"><span class="k">Stroke Freq (f<sub>s</sub>)</span><span class="v" id="fsV">--</span></div>
+          <div class="kv"><span class="k">Duty Cycle</span><span class="v" id="dutyV">--</span></div>
+          <div class="kv"><span class="k">Cycles (N<sub>cycles</sub>)</span><span class="v" id="ncyclesV">0</span></div>
+        </div>
+        <div class="pump-illust-wrap">
+          <svg class="pump-illust" id="pumpIllust" viewBox="0 0 100 170" width="70" height="120" role="img" aria-label="Syringe pump illustration">
+            <polygon id="arrowUp" points="88,32 96,46 80,46" fill="var(--line)"/>
+            <polygon id="arrowDown" points="88,118 96,104 80,104" fill="var(--line)"/>
+            <rect x="30" y="20" width="40" height="110" rx="6" fill="none" stroke="var(--line)" stroke-width="2"/>
+            <line x1="30" y1="42" x2="70" y2="42" stroke="var(--line)" stroke-width="1"/>
+            <line x1="30" y1="64" x2="70" y2="64" stroke="var(--line)" stroke-width="1"/>
+            <line x1="30" y1="86" x2="70" y2="86" stroke="var(--line)" stroke-width="1"/>
+            <line x1="30" y1="108" x2="70" y2="108" stroke="var(--line)" stroke-width="1"/>
+            <rect x="46" y="130" width="8" height="16" fill="var(--line)"/>
+            <circle cx="50" cy="150" r="4" fill="var(--blue)"/>
+            <g id="pumpPlungerGroup">
+              <rect x="20" y="0" width="60" height="8" rx="2" fill="var(--muted)"/>
+              <rect x="46" y="8" width="8" height="24" fill="var(--muted)"/>
+              <rect x="33" y="30" width="34" height="12" rx="2" fill="var(--accent)" id="pumpSeal"/>
+            </g>
+          </svg>
+          <div class="illust-caption">Push&ndash;pull</div>
+        </div>
+      </div>
+
+      <div class="pump-controls">
+        <div class="pump-control-row">
+          <label class="pump-inline-field">Accel (rev/s²)
+            <input id="pumpAccelQuick" type="number" min="0.01" max="50" step="0.125" value="0.5">
+          </label>
+          <label class="pump-inline-field">Decel (rev/s²)
+            <input id="pumpDecelQuick" type="number" min="0.01" max="50" step="0.125" value="0.5">
+          </label>
+          <label class="pump-inline-field">RX slow zone (mm)
+            <input id="pumpSlowZoneQuick" type="number" min="0.0025" max="48" step="0.1" value="5">
+          </label>
+        </div>
+        <div class="travel-ruler-wrap">
+          <div class="row-between">
+            <span class="k">Travel from RX home</span>
+            <span class="v" id="travelRulerLabel">37 mm</span>
+          </div>
+          <canvas id="travelRuler" class="travel-ruler" width="320" height="56" aria-label="Travel ruler"></canvas>
+          <p class="carriage-hint">◆ Cursor sets stroke (or jog target). ● Tic live position.</p>
+        </div>
+        <div class="pump-action-row">
+          <button type="button" class="btn" id="pumpCheckBtn">Check controller</button>
+          <button type="button" class="btn" id="pumpHomeBtn">Home to RX</button>
+          <button type="button" class="btn" id="pumpJogBtn">Enable live movement</button>
+          <button type="button" class="btn btn-stop" id="pumpJogStopBtn" disabled>Stop live</button>
+        </div>
+        <p class="carriage-hint" id="pumpManualNote">Manual check / home / jog use the USB worker while the experiment is Idle.</p>
+      </div>
+
+      <div class="pump-monitor">
+        <div class="plot-container pump-plot">
+          <div class="row-between"><span class="k">Displacement (mm)</span><span class="v" id="pumpDispHint">Live</span></div>
+          <canvas id="pump-disp-plot" class="plot-canvas" height="120"></canvas>
+        </div>
+        <div class="plot-container pump-plot">
+          <div class="row-between"><span class="k">Motor RPM (signed)</span><span class="v" id="pumpRpmHint">Live</span></div>
+          <canvas id="pump-rpm-plot" class="plot-canvas" height="120"></canvas>
+        </div>
+      </div>
+
+      <div class="carriage-row">
+        <span class="k">Carriage</span>
+        <div class="loc-toggle" id="locToggleHome">
+          <button type="button" class="loc-btn" data-start-at="bottom">At RX home</button>
+          <button type="button" class="loc-btn selected" data-start-at="raised">Away from home</button>
+        </div>
+      </div>
+      <p class="carriage-hint">Before Start, mark where the plunger is. <b>At RX home</b> zeros immediately if the RX switch is already pressed.</p>
+      <p class="pump-fault hidden" id="pumpFaultV" role="status" aria-live="polite"></p>
+    </div>
+  </details>
+
+</div>
+</div>
+
+<div id="page-camera" class="page-panel hidden">
+  <div class="camera-layout">
+    <div class="card camera-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></span>Livestream <span class="hint">(shared: Show on one computer, others join)</span></h2>
+      <div class="card-body">
+        <div class="kv-list">
+          <div class="kv"><span class="k">Pi</span><span class="v gray" id="cameraLinkV"><span class="reader-dot" id="cameraLinkDot"></span><span id="cameraLinkLabel">Unknown</span></span></div>
+          <div class="kv"><span class="k">Camera</span><span class="v gray" id="cameraSharedV">Idle</span></div>
+          <div class="kv"><span class="k">This browser</span><span class="v gray" id="cameraViewV">Stopped</span></div>
+        </div>
+        <p class="sidebar-hint" id="cameraHint">USB camera on this lab PC. Show and Stop apply across devices; leaving the tab only detaches this browser.</p>
+        <div class="field">
+          <label>Quality</label>
+          <div class="camera-quality-row">
+            <div class="seg" id="cameraQualitySeg" role="group" aria-label="Stream quality">
+              <button type="button" data-cam-quality="low" class="active">Low</button>
+              <button type="button" data-cam-quality="medium">Medium</button>
+              <button type="button" data-cam-quality="high">High</button>
+            </div>
+            <button type="button" class="iconbtn" id="btnCameraSettings" title="Camera settings">
+              <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="reader-actions">
+          <button type="button" class="btn btn-start" id="btnCameraShow">Show live view</button>
+          <button type="button" class="btn btn-stop" id="btnCameraStop" title="Stop livestream on all devices" disabled>Stop all</button>
+        </div>
+        <div class="camera-frame" id="cameraFrame">
+          <p class="camera-placeholder" id="cameraPlaceholder">Not streaming</p>
+          <img id="cameraImgA" class="camera-feed" alt="HTDA live camera" hidden>
+          <img id="cameraImgB" class="camera-feed" alt="" hidden>
+          <div class="camera-busy" id="cameraBusy" hidden>
+            <div class="camera-busy-spin" id="cameraBusySpin" aria-hidden="true"></div>
+            <p class="camera-busy-text" id="cameraBusyText">Applying…</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="page-reader" class="page-panel hidden">
+  <div class="reader-layout">
+    <div class="card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></span>Plate Reader <span class="hint">(live status)</span></h2>
+      <div class="card-body">
+        <div class="kv-list">
+          <div class="kv"><span class="k">Link</span><span class="v gray" id="readerLinkV"><span class="reader-dot" id="readerLinkDot"></span>Disconnected</span></div>
+          <div class="kv"><span class="k">Reader</span><span class="v gray" id="readerStateV">—</span></div>
+          <div class="kv"><span class="k">Tray</span><span class="v gray" id="readerTrayV">Unknown</span></div>
+          <div class="kv"><span class="k">Last command</span><span class="v gray" id="readerLastV">—</span></div>
+        </div>
+        <div class="reader-actions">
+          <button type="button" class="btn btn-start" id="btnReaderConnect">Connect</button>
+          <button type="button" class="btn btn-stop" id="btnReaderDisconnect" disabled>Disconnect</button>
+          <button type="button" class="btn btn-export" id="btnReaderOpen" disabled>Open tray</button>
+          <button type="button" class="btn btn-export" id="btnReaderClose" disabled>Close tray</button>
+        </div>
+        <p class="sidebar-hint">Empty-tray test. Close sends the carrier in with no plate type. Gen5 does not report tray position. Open and Closed follow the last finished command, and a completed read is shown as Open because this reader ejects the tray.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></span>Protocol <span class="hint">(endpoint absorbance)</span></h2>
+      <div class="card-body">
+        <div class="field">
+          <label for="readerWavelength">Wavelength (nm)</label>
+          <div class="wave-add">
+            <input id="readerWavelength" type="number" min="200" max="999" step="1" placeholder="450">
+            <button type="button" class="btn btn-export" id="btnReaderAddWave">Add</button>
+          </div>
+        </div>
+        <div class="wave-chips" id="readerWaveChips"></div>
+        <label class="full-plate"><input type="checkbox" id="readerFullPlate" checked> Full plate</label>
+        <div class="well-grid-wrap"><div class="well-grid" id="readerWellGrid"></div></div>
+        <p class="sidebar-hint well-pick-hint" id="readerWellHint">Drag across the plate, or click two opposite corners, to pick one rectangular block.</p>
+        <div class="reader-actions protocol-actions">
+          <button type="button" class="btn btn-start" id="btnReaderStart" disabled>Start read</button>
+          <button type="button" class="btn btn-stop" id="btnReaderAbort" disabled>Abort read</button>
+          <a class="btn btn-export is-disabled" id="btnReaderCsv" href="/api/plate_reader/csv">Download CSV</a>
+        </div>
+        <p class="sidebar-hint">Close the tray before starting. This Gen5 version cannot hide the load-plate dialog or keep the carrier in, so dismiss that dialog on the lab PC if it appears, and expect the tray to open when the read finishes. Each wavelength is saved as its own plate, with the wavelength in a footer.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span>Results <span class="hint">(relative absorbance)</span></h2>
+      <div class="card-body">
+        <div class="field" id="readerResultWaveField" hidden>
+          <label for="readerResultWave">Wavelength</label>
+          <select id="readerResultWave"></select>
+        </div>
+        <div class="well-grid-wrap"><div class="well-grid result-grid" id="readerResultGrid"></div></div>
+        <p class="sidebar-hint" id="readerResultEmpty">Measured wells appear here after a read. On each plate, the highest absorbance is the darkest blue and the lowest is nearly white.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="page-otentrons" class="page-panel hidden">
+  <div class="ot-layout">
+    <div class="ot-stack">
+      <div class="card">
+        <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-robot"/></svg></span>Robot <span class="hint">(Wi-Fi)</span></h2>
+        <div class="card-body">
+          <div class="kv-list">
+            <div class="kv"><span class="k">Link</span><span class="v gray" id="otRobotLinkV"><span class="reader-dot" id="otRobotLinkDot"></span><span id="otRobotLinkLabel">Disconnected</span></span></div>
+            <div class="kv"><span class="k">Last command</span><span class="v gray" id="otLastV">—</span></div>
+          </div>
+          <div class="field">
+            <label for="otHost">Robot IP</label>
+            <input id="otHost" type="text" placeholder="192.168.x.x" autocomplete="off">
+          </div>
+          <div class="reader-actions">
+            <button type="button" class="btn btn-start" id="btnOtConnect">Connect</button>
+            <button type="button" class="btn btn-stop" id="btnOtDisconnect" disabled>Disconnect</button>
+          </div>
+          <div class="ot-calibrated">
+            <span class="object-mode-label" data-state="off">Off</span>
+            <label class="object-mode-toggle" title="Labware heights must be accepted before Play">
+              <input type="checkbox" id="otCalibrated">
+              <span class="object-mode-slider"></span>
+            </label>
+            <span class="object-mode-label" data-state="on">On</span>
+            <span class="ot-calibrated-caption">Calibrated</span>
+          </div>
+          <p class="sidebar-hint">Connect on the lab Wi-Fi. Disconnect releases this dashboard’s claim so you can reconnect after a finished or failed run; use Stop if the robot is still moving. Calibrated is an operator check after labware offsets are accepted in the Opentrons App. Home Start/Stop still only runs the pump.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>Protocol <span class="hint">(sampling schedule)</span></h2>
+        <div class="card-body">
+          <div class="setup-grid ot-plan-grid">
+            <div class="field"><label for="otEquilibration">Equilibration (min)</label><input id="otEquilibration" type="number" min="0" step="0.5" value="5"></div>
+            <div class="field"><label for="otInterval">Sample interval (min)</label><input id="otInterval" type="number" min="0.1" step="0.1" value="12"></div>
+            <div class="field"><label for="otNSamples">Number of samples</label><input id="otNSamples" type="number" min="1" max="60" step="1" value="12"></div>
+            <div class="field"><label for="otFitHours">Fit to length (h)</label><input id="otFitHours" type="number" min="0" step="0.1" placeholder="optional"></div>
+            <div class="field"><label for="otSampleUl">Sample (µL)</label><input id="otSampleUl" type="number" min="30" max="300" step="1" value="250"></div>
+            <div class="field"><label for="otMediaUl">Media (µL)</label><input id="otMediaUl" type="number" min="30" max="300" step="1" value="250"></div>
+          </div>
+          <label class="full-plate"><input type="checkbox" id="otReuseTips" checked> Reuse tips after sample 12</label>
+          <div class="kv-list ot-derived">
+            <div class="kv"><span class="k">Delay time</span><span class="v" id="otDelayV">—</span></div>
+            <div class="kv"><span class="k">Estimated wall-clock</span><span class="v" id="otWallV">—</span></div>
+            <div class="kv"><span class="k">Wells</span><span class="v" id="otWellsV">—</span></div>
+            <div class="kv"><span class="k">Tips needed</span><span class="v" id="otTipsV">—</span></div>
+            <div class="kv"><span class="k">Tip racks</span><span class="v" id="otTipRacksV">—</span></div>
+            <div class="kv"><span class="k">Microplates</span><span class="v" id="otPlatesV">—</span></div>
+            <div class="kv"><span class="k">Sample capacity</span><span class="v" id="otCapacityV">—</span></div>
+          </div>
+          <p class="sidebar-hint" id="otPlanHint">Six channels from resin blocks in slots 4 then 1. Media vials A1–B2 refill channels 1–6. Each microplate holds 12 samples in rows A–F.</p>
+          <ul class="ot-errors" id="otPlanErrors" hidden></ul>
+        </div>
+      </div>
+    </div>
+    <div class="card ot-deck-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg></span>Deck <span class="hint">(confirm setup)</span></h2>
+      <div class="card-body">
+        <p class="sidebar-hint" id="otDeckHint">Drag a microplate or tip rack onto an open slot. Fixed labware cannot be moved. Remove placed items with ×.</p>
+        <div class="ot-palette">
+          <button type="button" class="ot-palette-item" id="otPlateChip" draggable="true" title="Drag onto an open deck slot">Microplate</button>
+          <button type="button" class="ot-palette-item" id="otTipChip" draggable="true" title="Drag onto an open tip-rack slot">Tip rack</button>
+          <span class="ot-palette-hint" id="otPlateNeed">Place plates and tip racks to match the schedule.</span>
+        </div>
+        <div class="ot-deck" id="otDeck" aria-label="OT-2 deck"></div>
+        <h3 class="ot-load-title">Load these</h3>
+        <ul class="ot-load-list" id="otLoadList"></ul>
+        <div class="reader-actions">
+          <button type="button" class="btn btn-export" id="btnOtConfirmSetup" disabled>Confirm setup</button>
+        </div>
+        <p class="sidebar-hint" id="otSetupStatus">Connect to the robot, then confirm this layout.</p>
+      </div>
+    </div>
+    <section class="ot-tests" aria-labelledby="otTestsTitle">
+      <div class="ot-tests-heading">
+        <h2 id="otTestsTitle"><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>Calibration tests</h2>
+        <div class="field"><label for="otTestVolume">Water transfer (&micro;L)</label><input id="otTestVolume" type="number" min="30" max="300" step="1" value="100" required></div>
+      </div>
+      <div id="otTestList" class="ot-test-list">Loading tests...</div>
+      <p id="otTestStatus" class="sidebar-hint" role="status" aria-live="polite"></p>
+    </section>
+    <div class="card ot-run-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>Run <span class="hint">(Play on the OT-2)</span></h2>
+      <div class="card-body">
+        <ol class="ot-timeline" id="otTimeline"></ol>
+        <div class="reader-actions protocol-actions">
+          <button type="button" class="btn btn-start" id="btnOtPlay" disabled>Play</button>
+          <button type="button" class="btn btn-export" id="btnOtPause" disabled>Pause</button>
+          <button type="button" class="btn btn-export" id="btnOtResume" disabled>Resume</button>
+          <button type="button" class="btn btn-stop" id="btnOtStop" disabled>Stop</button>
+        </div>
+        <p class="sidebar-hint ot-play-hint" id="otPlayHint" role="status" aria-live="polite">Start circulation on Home first. Play stays off until the robot is connected, calibrated, every required tip rack is on the deck, and this deck is confirmed.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="page-process" class="page-panel hidden">
+  <div class="process-layout">
+    <div class="process-sidebar">
+    <div class="card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></span>Run Setup</h2>
+      <div class="card-body">
+        <p class="blank-model-label">Decay reconstruct, then t=0 blank</p>
+        <p class="sidebar-hint">A<sub>well</sub> = OD / (1 &minus; k&radic;t), k = 0.005144 min<sup>&minus;1/2</sup> &rarr; subtract t=0 blank (no decay on blank) &rarr; C = A<sub>0</sub> / 0.127. Plate is read immediately after CH4 n=24. Sample 0.25 mL; donor 250 &micro;g (fixed).</p>
+        <div class="setup-grid">
+          <div class="field"><label>CH1 blank OD</label><input id="relBlank1" type="number" step="0.001" value="0"></div>
+          <div class="field"><label>CH2 blank OD</label><input id="relBlank2" type="number" step="0.001" value="0"></div>
+          <div class="field"><label>CH3 blank OD</label><input id="relBlank3" type="number" step="0.001" value="0"></div>
+          <div class="field"><label>CH4 blank OD</label><input id="relBlank4" type="number" step="0.001" value="0"></div>
+          <div class="field"><label>CH1 receptor (mL)</label><input id="relVol1" type="number" min="0.1" step="0.1" value="8"></div>
+          <div class="field"><label>CH2 receptor (mL)</label><input id="relVol2" type="number" min="0.1" step="0.1" value="8"></div>
+          <div class="field"><label>CH3 receptor (mL)</label><input id="relVol3" type="number" min="0.1" step="0.1" value="8"></div>
+          <div class="field"><label>CH4 receptor (mL)</label><input id="relVol4" type="number" min="0.1" step="0.1" value="8"></div>
+        </div>
+        <div class="field" style="max-width:220px;margin-top:8px">
+          <label>Sampling interval (min)</label>
+          <input id="relInterval" type="number" min="0.1" step="0.1" value="17">
+        </div>
+        <div class="field" style="max-width:220px;margin-top:8px">
+          <label>Plate read time T<sub>read</sub> (min)</label>
+          <div id="relTRead" class="readonly-value">409.5</div>
+          <p class="sidebar-hint" style="margin:4px 0 0">24 &times; interval + 1.5 (CH4 n=24).</p>
+        </div>
+        <div id="runQcBox" class="qc-box">Last-run QC: not loaded</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></span>Enter OD</h2>
+      <div class="card-body">
+        <p class="sidebar-hint">Paste the UV plate from Sheets/Excel (rows A&ndash;H, columns 1&ndash;12). A&ndash;D = CH1&ndash;4 at samples 1&ndash;12; E&ndash;H = CH1&ndash;4 at samples 13&ndash;24. Empty wells are skipped. This replaces existing OD points.</p>
+        <textarea id="relPlatePaste" class="plate-paste" rows="5" spellcheck="false" placeholder="Paste plate here (tab-separated)&#10;	1	2	3	4	...	12&#10;A	...&#10;B	...&#10;...&#10;H	..."></textarea>
+        <div class="od-entry-row" style="margin-top:10px">
+          <button type="button" class="btn btn-start" id="btnParsePlate">Parse plate</button>
+          <span id="relPlateStatus" class="status-text" style="margin-top:0"></span>
+        </div>
+        <hr>
+        <p class="sidebar-hint">Or add / correct a single well:</p>
+        <div class="od-entry-row">
+          <div class="field"><label>Channel</label>
+            <select id="relOdChannel">
+              <option value="1">CH1</option>
+              <option value="2">CH2</option>
+              <option value="3">CH3</option>
+              <option value="4">CH4</option>
+            </select>
+          </div>
+          <div class="field"><label>Sample index</label><input id="relOdIndex" type="number" min="1" step="1" value="1"></div>
+          <div class="field"><label>OD raw</label><input id="relOdValue" type="number" step="0.001" value=""></div>
+          <button type="button" class="btn btn-export" id="btnAddOd">Add reading</button>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <div class="card fill-col">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></span>Cumulative % Release</h2>
+      <div class="card-body">
+        <div class="release-pipeline stepper" aria-label="Percent release calculation steps">
+          <div class="pipe-step"><div class="pipe-n">1</div><p><b>Raw OD.</b> Pasted well reading (UV-Vis).</p></div>
+          <div class="pipe-step"><div class="pipe-n">2</div><p><b>Decay A<sub>well</sub>.</b> A<sub>well</sub> = OD / (1 &minus; k&radic;t) at collection.</p></div>
+          <div class="pipe-step"><div class="pipe-n">3</div><p><b>t=0 blank.</b> Subtract per-channel blank; round 3 d.p.</p></div>
+          <div class="pipe-step"><div class="pipe-n">4</div><p><b>Concentration.</b> C = A<sub>0</sub> / 0.127 (WATER).</p></div>
+          <div class="pipe-step"><div class="pipe-n">5</div><p><b>Dilution.</b> Q<sub>n</sub> = V&middot;C<sub>n</sub> + 0.25&middot;&Sigma;C<sub>prev</sub>.</p></div>
+          <div class="pipe-step"><div class="pipe-n">6</div><p><b>% release.</b> (Q<sub>n</sub> / 250 &micro;g) &times; 100. Bars = CV%.</p></div>
+        </div>
+        <details class="calib-details" open>
+          <summary>Calibration evidence</summary>
+          <div class="calib-evidence">
+            <div>
+              <p class="calib-caption">Standard curve &mdash; slope 0.127 AU&middot;mL/&micro;g, origin-anchored R<sup>2</sup> = 0.965</p>
+              <div class="plot-container calib-plot"><canvas id="calib-std-plot" class="plot-canvas"></canvas></div>
+            </div>
+            <div>
+              <p class="calib-caption">Decay &mdash; A<sub>0</sub>(1 &minus; k&radic;t), k = 0.005144 min<sup>&minus;1/2</sup>, joint R<sup>2</sup> = 0.9997. Points: 4&ndash;20 &micro;g/mL. Lines: model.</p>
+              <div class="plot-container calib-plot"><canvas id="calib-decay-plot" class="plot-canvas"></canvas></div>
+            </div>
+          </div>
+        </details>
+        <div class="mini-legend" id="rel-legend"></div>
+        <div class="plot-container process-plot"><canvas id="release-plot" class="plot-canvas"></canvas></div>
+        <div class="tbl-wrap" style="margin-top:12px">
+          <table class="chan-table" id="relTable">
+            <thead id="relTableHead"></thead>
+            <tbody id="relTableBody"></tbody>
+          </table>
+        </div>
+        <div class="process-actions">
+          <button type="button" class="btn btn-export" id="btnRelCsv">Download CSV</button>
+          <button type="button" class="btn btn-start" id="btnRelSave">Save dissolution</button>
+          <input id="relExpName" type="text" placeholder="Experiment name (optional)" style="flex:1;min-width:180px">
+        </div>
+        <div id="relSaveStatus" class="status-text"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="page-history" class="page-panel hidden">
+  <div class="history-layout">
+    <div class="card history-list-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span>Saved Experiments</h2>
+      <div class="card-body">
+        <p class="sidebar-hint">Newest first. Stored on this PC in <code>web_ui/data/experiments.json</code>.</p>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </div>
+    <div class="card fill-col">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></span>Release Profiles</h2>
+      <div class="card-body">
+        <div id="historyDetailMeta" class="qc-box">Select an experiment</div>
+        <div class="mini-legend" id="hist-legend"></div>
+        <div class="plot-container process-plot"><canvas id="history-plot" class="plot-canvas"></canvas></div>
+        <button type="button" class="btn btn-stop" id="btnHistDelete" style="margin-top:12px;display:none">Delete this experiment</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="page-demo" class="page-panel hidden">
+  <div class="demo-layout">
+
+    <div class="card demo-hero-card">
+      <div class="demo-hero-header">
+        <div class="demo-badge-pill">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>&nbsp;Remote Access &amp; Demo
+        </div>
+        <h2>Open this dashboard on the lab Tailscale account</h2>
+        <p class="demo-hero-sub">
+          Flow, temperature, pump status, and the camera are the same page as on the lab PC. The address includes port 8765.
+        </p>
+      </div>
+
+      <div class="demo-callout">
+        <div class="demo-callout-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></div>
+        <div class="demo-callout-body">
+          <strong>Tailscale.</strong>
+          A private link between this lab PC and a device signed into the same account. The dashboard is not on the public internet.
+        </div>
+      </div>
+    </div>
+
+    <div class="card demo-link-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg></span>Your Remote Join Link</h2>
+      <div class="card-body">
+        <p class="sidebar-hint">
+          Once Tailscale is connected on your device, simply open this link in Safari, Chrome, Edge, or Firefox:
+        </p>
+
+        <div class="demo-address-box">
+          <div class="demo-address-field">
+            <span class="demo-address-protocol">http://</span>
+            <input type="text" id="demoHostInput" class="demo-address-input" spellcheck="false" placeholder="lab-pc:8765" value="lab-pc:8765" aria-label="Dashboard remote address">
+          </div>
+          <button type="button" class="btn btn-start demo-copy-btn" id="btnCopyDemoLink" title="Copy address to clipboard">
+            <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>&nbsp;<span id="demoCopyBtnText">Copy Link</span>
+          </button>
+          <a href="http://lab-pc:8765" target="_blank" rel="noopener" class="btn btn-export demo-test-btn" id="btnTestDemoLink" title="Open this link in a new browser tab">
+            <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>&nbsp;<span>Test Link ↗</span>
+          </a>
+        </div>
+
+        <div class="demo-link-meta">
+          <div class="demo-detect-status" id="demoDetectStatus">
+            <span class="dot stopped" id="demoDetectDot"></span>
+            <span id="demoDetectText">Detecting current connection…</span>
+          </div>
+          <div class="demo-hint-text">
+            <strong>Port 8765.</strong> Keep <code>:8765</code> on the address. It selects this dashboard on the lab PC.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-steps-grid">
+
+      <div class="card demo-step-card">
+        <div class="demo-step-num">1</div>
+        <h3>Get the Free Tailscale App</h3>
+        <p class="demo-step-desc">
+          Install the official Tailscale app on your personal phone, tablet, or laptop. It is completely free for individual and lab use&mdash;no credit card, no ads.
+        </p>
+
+        <div class="demo-links-list">
+          <a href="https://tailscale.com/download" target="_blank" rel="noopener" class="demo-action-link primary">
+            <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+            <div>
+              <div class="link-title">Official Download Website</div>
+              <div class="link-sub">tailscale.com/download (All devices)</div>
+            </div>
+          </a>
+
+          <div class="demo-store-buttons">
+            <a href="https://apps.apple.com/app/tailscale/id1470499037" target="_blank" rel="noopener" class="demo-store-btn" title="Download on Apple App Store">
+              <span class="store-icon"><svg class="icon" aria-hidden="true"><use href="#i-apple"/></svg></span>
+              <div>
+                <span class="store-sub">Download for</span>
+                <span class="store-name">iPhone / iPad</span>
+              </div>
+            </a>
+            <a href="https://play.google.com/store/apps/details?id=com.tailscale.ipn" target="_blank" rel="noopener" class="demo-store-btn" title="Download on Google Play Store">
+              <span class="store-icon"><svg class="icon" aria-hidden="true"><use href="#i-android"/></svg></span>
+              <div>
+                <span class="store-sub">Download for</span>
+                <span class="store-name">Android</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card demo-step-card">
+        <div class="demo-step-num">2</div>
+        <h3>Sign In &amp; Turn It ON</h3>
+        <p class="demo-step-desc">
+          Open the Tailscale app on your device and sign in to connect to the lab's private network.
+        </p>
+
+        <ul class="demo-bullet-list">
+          <li><strong>Sign In:</strong> Log in with your email or the lab account shared by your team (university SSO, Google, or Microsoft).</li>
+          <li><strong>Flip the Switch:</strong> Tap the big toggle switch in the Tailscale app to <strong>Active / Connected</strong> (the status turns green).</li>
+          <li><strong>Find the Lab PC:</strong> In your device list, confirm you see the Lab PC with a green dot (e.g. <code class="host-token">lab-pc</code>).</li>
+        </ul>
+
+        <div class="demo-note-box">
+          <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+          <span>As long as both your device and the lab computer are in the same Tailscale account, you are securely connected!</span>
+        </div>
+      </div>
+
+      <div class="card demo-step-card">
+        <div class="demo-step-num">3</div>
+        <h3>Open in Your Browser</h3>
+        <p class="demo-step-desc">
+          You're all set! Open Safari, Chrome, Edge, or Firefox on your phone or laptop and go to your link.
+        </p>
+
+        <div class="demo-step3-preview">
+          <div class="demo-url-chip" id="demoChipDisplay">http://lab-pc:8765</div>
+        </div>
+
+        <ul class="demo-bullet-list">
+          <li>Bookmark this link so you can return to it anytime with one tap.</li>
+          <li><strong>Phone Tip:</strong> In Safari or Chrome, tap <em>Share &rarr; Add to Home Screen</em> to install it like a real app icon on your home screen!</li>
+          <li><strong>Works everywhere:</strong> Whether you are on cellular LTE/5G, home Wi-Fi, or at a conference, the dashboard opens seamlessly.</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <div class="card demo-platforms-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></span>Detailed Instructions by Device</h2>
+      <div class="card-body">
+        <div class="seg demo-device-seg" id="demoDeviceSeg" role="group" aria-label="Device guides">
+          <button type="button" class="active" data-demo-device="ios"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>&nbsp;iPhone &amp; iPad</button>
+          <button type="button" data-demo-device="android"><svg class="icon" aria-hidden="true"><use href="#i-android"/></svg>&nbsp;Android</button>
+          <button type="button" data-demo-device="mac"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg>&nbsp;Mac Laptop</button>
+          <button type="button" data-demo-device="windows"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg>&nbsp;Windows PC</button>
+        </div>
+
+        <div class="demo-device-content" id="demoDeviceContent">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </div>
+    </div>
+
+    <div class="card demo-features-card">
+      <h2><span class="title-ico"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span>What Can You Do Remotely Over Tailscale?</h2>
+      <div class="card-body">
+        <div class="demo-features-grid">
+          <div class="demo-feature-item">
+            <div class="demo-feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></div>
+            <h4>Real-Time Sensors</h4>
+            <p>Watch live flow rates and chamber temperatures update every second across all 4 channels (CH1&ndash;CH4).</p>
+          </div>
+          <div class="demo-feature-item">
+            <div class="demo-feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></div>
+            <h4>Power &amp; Auto-Off</h4>
+            <p>Inspect heater and syringe pump power sockets. View the shared auto-off countdown synced with the lab PC.</p>
+          </div>
+          <div class="demo-feature-item">
+            <div class="demo-feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></div>
+            <h4>Livestream Camera</h4>
+            <p>Switch to the <em>Livestream</em> tab and tap <em>Show live view</em> to inspect the syringe carriage and physical fluid flow.</p>
+          </div>
+          <div class="demo-feature-item">
+            <div class="demo-feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg></div>
+            <h4>Remote Safety Stop</h4>
+            <p>If you notice anything unusual while away from the lab bench, you can safely trigger a remote pump Stop from your phone.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card demo-faq-card">
+      <h2>Frequently Asked Questions &amp; Troubleshooting</h2>
+      <div class="card-body">
+        <div class="demo-faq-list">
+
+          <details class="demo-faq-item" open>
+            <summary class="demo-faq-q">The page won&rsquo;t load or says &ldquo;Site can&rsquo;t be reached&rdquo; / &ldquo;Connection timed out&rdquo;?</summary>
+            <div class="demo-faq-a">
+              <ol>
+                <li>Open the Tailscale app on your phone or laptop and confirm the switch is <strong>ON</strong> (green status).</li>
+                <li>In the Tailscale app device list, find the Lab PC and make sure it shows as active/online (green dot).</li>
+                <li>Make sure you included <code>:8765</code> at the end of the address (for example, <code>http://lab-pc:8765</code>).</li>
+                <li>If the machine name doesn't open, look at the Tailscale IP address next to the Lab PC in your app (starts with <code>100.</code>) and type <code>http://100.x.y.z:8765</code> directly.</li>
+              </ol>
+            </div>
+          </details>
+
+          <details class="demo-faq-item">
+            <summary class="demo-faq-q">Do I need to be on the lab Wi-Fi?</summary>
+            <div class="demo-faq-a">
+              <p><strong>No!</strong> That's the primary benefit of Tailscale. You can be on cellular data (5G/LTE), your home Wi-Fi, or anywhere off campus, and it works seamlessly.</p>
+            </div>
+          </details>
+
+          <details class="demo-faq-item">
+            <summary class="demo-faq-q">Does my phone need to stay awake or keep the screen on?</summary>
+            <div class="demo-faq-a">
+              <p>No. All experiment data, motor cycles, and auto-off timers run on the lab PC. You can lock your phone or close the tab, and reopen it whenever you want to check the progress.</p>
+            </div>
+          </details>
+
+          <details class="demo-faq-item">
+            <summary class="demo-faq-q">Is this secure? Can people on the public internet see our lab data?</summary>
+            <div class="demo-faq-a">
+              <p>Tailscale uses encrypted peer-to-peer WireGuard tunnels. The dashboard is <strong>never</strong> published on the public internet. Only devices signed into your lab's Tailscale account can view or interact with it.</p>
+            </div>
+          </details>
+
+          <details class="demo-faq-item">
+            <summary class="demo-faq-q">Does Tailscale cost any money?</summary>
+            <div class="demo-faq-a">
+              <p>No, Tailscale is 100% free for individual users and academic labs.</p>
+            </div>
+          </details>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="modal-backdrop modal-locked" id="spectroModal">
+  <div class="modal">
+    <h3>Spectroscopy data</h3>
+    <p>The pump is idle. Do you have spectroscopy (UV-Vis OD) data for this run?</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-start" id="btnSpectroYes" style="flex:1">Yes</button>
+      <button type="button" class="btn btn-stop" id="btnSpectroNo" style="flex:1">No</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop modal-locked" id="processPromptModal">
+  <div class="modal">
+    <h3>Process Data</h3>
+    <p>Proceed to data processing? Last-run average Q+/Q&minus; and temperature will load from the recorded CSV.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-start" id="btnProcessYes" style="flex:1">Yes</button>
+      <button type="button" class="btn btn-stop" id="btnProcessNo" style="flex:1">No</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <button class="close-x" id="btnCloseSettings">&times;</button>
+    <h3>Settings</h3>
+
+    <div class="field">
+      <label>Push–Pull / Cruise RPM</label>
+      <input id="pRpm" type="number" min="1" max="80" value="30">
+    </div>
+    <div class="field">
+      <label>Stroke distance from RX: <span id="pDistVal" style="color:var(--accent);font-weight:700">37</span> mm</label>
+      <input id="pDist" type="range" min="1" max="48" value="37" step="1">
+      <div class="row-between"><span>1 mm</span><span>48 mm</span></div>
+    </div>
+    <div class="field">
+      <label>Acceleration (rev/s²)</label>
+      <input id="pAccel" type="number" min="0.01" max="50" step="0.125" value="0.5">
+    </div>
+    <div class="field">
+      <label>Deceleration (rev/s²)</label>
+      <input id="pDecel" type="number" min="0.01" max="50" step="0.125" value="0.5">
+    </div>
+    <div class="field" style="margin-bottom:8px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+        <input id="pUseTicRamps" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent)"> Use Tic stored acceleration / deceleration
+      </label>
+    </div>
+    <div class="field">
+      <label>RX slow zone (mm)</label>
+      <input id="pSlowZone" type="number" min="0.0025" max="48" step="0.1" value="5">
+    </div>
+    <div class="field">
+      <label>Dwell at RX home (s)</label>
+      <input id="pSleepBottom" type="number" min="0" max="300" step="0.1" value="1.5">
+    </div>
+    <div class="field">
+      <label>Dwell at far end (s)</label>
+      <input id="pSleepTop" type="number" min="0" max="300" step="0.1" value="1.5">
+    </div>
+    <div class="field">
+      <label>Carriage position (before Start)</label>
+      <div class="loc-toggle" id="locToggleSettings">
+        <button type="button" class="loc-btn" data-start-at="bottom">At RX home</button>
+        <button type="button" class="loc-btn selected" data-start-at="raised">Away from home</button>
+      </div>
+      <p class="carriage-hint" style="margin-top:6px">Use <b>At RX home</b> if the RX limit switch is already pressed.</p>
+    </div>
+    <div class="field">
+      <label>Cycles</label>
+      <input id="pCycles" type="number" min="1" value="1">
+    </div>
+    <div class="field" style="margin-bottom:8px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+        <input id="pForever" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent)"> Run forever
+      </label>
+    </div>
+    <div class="locked-note" id="pLockedNote">Cycles / run-forever are locked while the pump is running. Dwells, RPM, and V6 motion params stay editable mid-run.</div>
+
+    <details class="v4-details" id="v4MotionDetails">
+      <summary>V6 motion / homing detail</summary>
+      <div class="field" style="margin-bottom:8px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+          <input id="pCruiseOnly" type="checkbox" style="width:16px;height:16px;accent-color:var(--go)"> Only cruising
+        </label>
+        <p class="carriage-hint" style="margin-top:6px">Strokes run at cruise speed the whole way. A start away from the switch also drives to RX at cruise RPM, in one move.</p>
+      </div>
+      <div class="field">
+        <label>Approach RPM (near each end)</label>
+        <input id="pApproachRpm" type="number" min="0.1" max="80" step="0.1" value="5">
+      </div>
+      <div class="field">
+        <label>Startup search (mm)</label>
+        <input id="pStartupSearch" type="number" min="0.0025" max="48" step="0.1" value="5">
+        <p class="carriage-hint" style="margin-top:6px">Not used for the move. A start away from RX drives to the switch at cruise RPM, up to 48 mm, without stopping.</p>
+      </div>
+      <div class="field">
+        <label>RX switch overrun (mm)</label>
+        <input id="pHomeOverrun" type="number" min="0" max="48" step="0.05" value="0.25">
+      </div>
+      <p class="carriage-hint">Tic Control Center: RX = User input (active-low), clear directional limit configs, auto-homing off, soft error must stop the motor. Connection paths live in <code>Syringe_pump/pump_connection.py</code>.</p>
+    </details>
+
+    <div class="field">
+      <label>Initial Experiment Duration Estimate (min) &mdash; used until cycle 1 completes, then auto-refines from mean cycle time</label>
+      <input id="pExpTarget" type="number" min="1" value="60">
+    </div>
+
+    <hr>
+    <div class="field display-field">
+      <label>Display</label>
+      <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+        <button type="button" data-theme="auto">Auto</button>
+        <button type="button" data-theme="dark">Dark</button>
+        <button type="button" data-theme="light">Light</button>
+      </div>
+      <p class="sidebar-hint">Low Object and High Object share this flat console. Low Object skips motion for a Raspberry Pi. The header switch saves that choice on this browser.</p>
+    </div>
+    <hr>
+    <label style="margin-bottom:10px">Sensor Calibration &mdash; Q<sub>corrected</sub> = k &middot; Q<sub>sensor</sub></label>
+    <div class="calib-grid" style="margin-bottom:16px">
+      <div class="field"><label><span class="sw sw-ch1"></span>CH1 k</label><input id="pK1" type="number" min="0.1" step="0.001" value="1.000"></div>
+      <div class="field"><label><span class="sw sw-ch2"></span>CH2 k</label><input id="pK2" type="number" min="0.1" step="0.001" value="1.000"></div>
+      <div class="field"><label><span class="sw sw-ch3"></span>CH3 k</label><input id="pK3" type="number" min="0.1" step="0.001" value="1.000"></div>
+      <div class="field"><label><span class="sw sw-ch4"></span>CH4 k</label><input id="pK4" type="number" min="0.1" step="0.001" value="1.000"></div>
+    </div>
+
+    <hr>
+    <div class="field" style="margin-bottom:8px">
+      <label>Upload Logo (PNG, max 100KB)</label>
+      <form method="POST" action="/upload" enctype="multipart/form-data" onsubmit="handleUploadSubmit()">
+        <input type="file" name="logo" accept="image/png" style="margin-bottom:8px">
+        <input type="submit" value="Upload Logo" class="btn btn-export" style="width:100%">
+      </form>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-start" id="btnSaveSettings" style="flex:1">Save &amp; Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="cameraSettingsModal">
+  <div class="modal">
+    <button type="button" class="close-x" id="btnCloseCameraSettings">&times;</button>
+    <h3>Camera settings</h3>
+    <p class="sidebar-hint" id="cameraSettingsHint">Release a slider or tap a control to apply. A spinner covers the live view while it switches.</p>
+
+    <div class="field">
+      <label>Focus</label>
+      <div class="seg" id="cameraAfSeg" role="group" aria-label="Focus mode">
+        <button type="button" data-cam-af="2">Continuous</button>
+        <button type="button" data-cam-af="0" class="active">Locked</button>
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:0;margin-bottom:16px">
+      <button type="button" class="btn btn-export" id="btnCameraRefocus" style="flex:1">Refocus</button>
+    </div>
+
+    <div class="field">
+      <label>Exposure: <span id="camEvVal">0.0</span> EV</label>
+      <input id="camEv" type="range" min="-4" max="4" step="0.5" value="0">
+      <div class="row-between"><span>&minus;4</span><span>+4</span></div>
+    </div>
+    <div class="field">
+      <label>Brightness: <span id="camBrightVal">0.00</span></label>
+      <input id="camBright" type="range" min="-1" max="1" step="0.05" value="0">
+    </div>
+    <div class="field">
+      <label>Contrast: <span id="camContrastVal">1.00</span></label>
+      <input id="camContrast" type="range" min="0" max="2" step="0.05" value="1">
+    </div>
+    <div class="field">
+      <label>Saturation: <span id="camSatVal">1.00</span></label>
+      <input id="camSat" type="range" min="0" max="2" step="0.05" value="1">
+    </div>
+    <div class="field">
+      <label>Sharpness: <span id="camSharpVal">1.00</span></label>
+      <input id="camSharp" type="range" min="0" max="2" step="0.05" value="1">
+    </div>
+
+    <div class="field">
+      <label>White balance</label>
+      <div class="seg wrap" id="cameraAwbSeg" role="group" aria-label="White balance">
+        <button type="button" data-cam-awb="0" class="active">Auto</button>
+        <button type="button" data-cam-awb="5">Daylight</button>
+        <button type="button" data-cam-awb="4">Indoor</button>
+        <button type="button" data-cam-awb="6">Cloudy</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Mains flicker</label>
+      <div class="seg" id="cameraFlickerSeg" role="group" aria-label="Mains flicker">
+        <button type="button" data-cam-flicker="off">Off</button>
+        <button type="button" data-cam-flicker="60" class="active">60 Hz</button>
+        <button type="button" data-cam-flicker="50">50 Hz</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="powerModal">
+  <div class="modal power-modal">
+    <button type="button" class="close-x" id="btnClosePower">&times;</button>
+    <h3>Power</h3>
+    <p class="power-caption">Sockets 1&ndash;4 along the brick; 5 is USB. The flow board is not on this strip. Rename an outlet if you move a cable.</p>
+    <div id="socketRows" class="outlet-list"></div>
+    <p class="power-hint" id="socketHint">Set Heater and Syringe pump in the role menu to match what is plugged in.</p>
+
+    <hr>
+    <h4>Auto-off</h4>
+    <p class="power-caption">The countdown runs on the lab PC. Every browser on lab Wi-Fi or Tailscale shows the same remaining time.</p>
+    <div class="timer-duration">
+      <div class="field"><label>Hours</label><input id="timerHours" type="number" min="0" max="72" step="1" value="0"></div>
+      <div class="field"><label>Minutes</label><input id="timerMinutes" type="number" min="0" max="59" step="1" value="30"></div>
+    </div>
+    <label class="timer-all"><input type="checkbox" id="timerSelectAll"> Select all</label>
+    <div id="timerOutletList" class="timer-outlet-list"></div>
+    <p class="power-hint" id="timerLive">Not armed.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-start" id="btnArmTimer" style="flex:1">Arm auto-off</button>
+      <button type="button" class="btn btn-stop" id="btnCancelTimer" style="flex:1" disabled>Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="calibration.js"></script>
+<script src="release.js"></script>
+<script src="otentrons.js"></script>
+<script src="camera.js"></script>
+</body>
+</html>

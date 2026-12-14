@@ -22,6 +22,7 @@ This repository contains the data, software, device designs, laboratory automati
 | [`Example_data/`](Example_data/) | Raw example release datasets in Excel format for formulation and probe conditions. |
 | [`Programming/OT_Protocol/`](Programming/OT_Protocol/) | Opentrons protocol used for automated sampling, media replacement, and lid handling. |
 | [`Programming/OT_LabWare/`](Programming/OT_LabWare/) | Custom labware definitions used by the OT-2 workflow. |
+| [`HTDA_Control_Platform/`](HTDA_Control_Platform/) | Revision: one lab-PC dashboard that runs the bench camera livestream, OT-2 protocol planning and control, the Epoch 2 plate reader, and the RMSP V6 syringe pump with live flow and temperature monitoring. |
 | [`CAD_files/`](CAD_files/) | STL geometry for the HTDPA cell, reciprocating pump, holders, and related components. |
 | [`UI/`](UI/) | Streamlit dashboard for release-profile QC, kinetic fitting, and manuscript summary figures. |
 | [`HTDPA_RMSP_Files/`](HTDPA_RMSP_Files/) | RMSP Figure 2 and Figure S2 analyses, source data, generated figures, and post-equilibration validation workflow. |
@@ -33,7 +34,7 @@ This repository contains the data, software, device designs, laboratory automati
 The repository is intended to preserve the path from physical design and automated experimentation to analysis and simulation:
 
 1. **Device design:** Inspect the STL files in `CAD_files/` and the CFD/Workbench project in `HTDA_Cell_CFD_Sim/Workbench/`.
-2. **Automated experiment:** Review the protocol and labware definitions in `Programming/` before loading a protocol onto an Opentrons system.
+2. **Automated experiment:** Review the protocol and labware definitions in `Programming/` before loading a protocol onto an Opentrons system. The revised workflow runs the experiment from the dashboard in `HTDA_Control_Platform/`, which plans and runs the OT-2 protocol, drives the pump, reads the plate and streams the bench camera.
 3. **Raw data:** Use the workbooks in `Example_data/` as the input data for release analysis. Preserve the original files when creating derived outputs.
 4. **Analysis:** Run the dashboard in `UI/` to inspect release profiles, assay QC, kinetic models, apparent permeability, and the Korsmeyer-Peppas exponent.
 5. **Flow simulation:** Follow [`HTDA_Cell_CFD_Sim/README.md`](HTDA_Cell_CFD_Sim/README.md) to reproduce the transient and steady-state design-supporting calculations.
@@ -58,6 +59,29 @@ streamlit run htdpa_release_dashboard.py
 ```
 
 The dashboard accepts the example Excel workbooks and can export analysis summaries as CSV and figures as high-resolution PNG files.
+
+## Lab control platform (revision)
+
+During revision, the separate bench tools were brought together in one web dashboard. It runs on the lab PC, and other devices can open it over the LAN or Tailscale.
+
+<p align="center">
+  <img src="media/HTDA_Control_Dashboard.png" alt="HTDA control dashboard, Home tab" width="100%">
+</p>
+
+The screenshot shows the **Home** tab, with no instruments connected. The status bar along the top shows the pump state, whether the OT-2 and flow board are connected, sensor health, elapsed and planned experiment time, **Start**, and the heater and pump power switches. **Key metrics** gives the mean ± SD across active channels: the positive and negative flow plateaus of the oscillatory signal (Q+ and Q−), peak-to-peak flow (P–P), temperature, and their CVs. Below it, **Live Flow & Temperature** plots the four channels, and **Channel Summary** lists the same values for each channel. The tabs along the top open the other subsystems.
+
+1. **Camera and live-streaming:** a Raspberry Pi camera streams the bench live to the **Livestream** tab. Every viewer shares one stream, and focus and exposure can be changed while it runs.
+2. **OT-2 control:** the **Opentrons** tab plans an experiment, generates the protocol and edits it, uploads it, then runs, pauses or stops it with live progress. A calibration test bank is included.
+3. **Plate reader:** the **Plate Reader** tab connects to a BioTek Epoch 2 through Gen5, reads selected wells, plots the absorbance and exports CSV. **Process Data** converts OD readings into % release.
+4. **New pump and dashboard:** the RMSP V6 leadscrew syringe pump (Tic T500) is set up, started and stopped from the dashboard, with live 4-channel flow rate and temperature, CSV recording, and power control with auto-off.
+
+```powershell
+cd HTDA_Control_Platform
+python -m pip install -r requirements.txt
+python run_htda.py   # dashboard at http://localhost:8765
+```
+
+See [`HTDA_Control_Platform/README.md`](HTDA_Control_Platform/README.md) for the architecture, hardware setup guides, tests, and provenance (source repository and commit).
 
 ## CFD and flow-design analysis
 
@@ -84,7 +108,7 @@ See [`HTDA_Cell_CFD_Sim/README.md`](HTDA_Cell_CFD_Sim/README.md) for model param
 - RMSP source data, analysis scripts, figures, and validation outputs are retained in `HTDPA_RMSP_Files/`.
 - Analysis and simulation scripts are retained alongside their cached outputs and notebooks.
 - CAD and mesh/project files are retained in `CAD_files/` and `HTDA_Cell_CFD_Sim/Workbench/`.
-- Protocol and labware definitions are retained in `Programming/`.
+- Protocol and labware definitions are retained in `Programming/`. The revised protocols, calibration tests and labware are in `HTDA_Control_Platform/OT_Protocls/` and `HTDA_Control_Platform/LabWare/`.
 - The dashboard changelog is maintained in [`UI/CHANGELOG.md`](UI/CHANGELOG.md).
 - Generated figures and exported summaries should be treated as derived data and should retain a clear link to their input workbook and analysis settings.
 

@@ -1,0 +1,2 @@
+tinytuya
+pywin32; sys_platform == "win32"  # Gen5 plate-reader COM (Plate Reader tab)
