@@ -2,7 +2,9 @@
 
 This folder holds the laboratory control software developed during manuscript revision. A single PC-hosted web dashboard runs the whole HTDPA bench:
 
-![HTDA control dashboard, Home tab (no instruments connected)](../media/HTDA_Control_Dashboard.png)
+![HTDA control dashboard, Home tab (dummy data)](../media/HTDA_Control_Dashboard.png)
+
+Screenshots of the Opentrons and Plate Reader tabs, also with dummy data, are in the [top-level README](../README.md#lab-control-platform-revision).
 
 | Subsystem | What it does | Code |
 | --- | --- | --- |

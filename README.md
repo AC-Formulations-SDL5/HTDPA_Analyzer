@@ -65,10 +65,24 @@ The dashboard accepts the example Excel workbooks and can export analysis summar
 During revision, the separate bench tools were brought together in one web dashboard. It runs on the lab PC, and other devices can open it over the LAN or Tailscale.
 
 <p align="center">
-  <img src="media/HTDA_Control_Dashboard.png" alt="HTDA control dashboard, Home tab" width="100%">
+  <img src="media/HTDA_Control_Dashboard.png" alt="HTDA control dashboard, Home tab during a run" width="100%">
 </p>
 
-The screenshot shows the **Home** tab, with no instruments connected. The status bar along the top shows the pump state, whether the OT-2 and flow board are connected, sensor health, elapsed and planned experiment time, **Start**, and the heater and pump power switches. **Key metrics** gives the mean ± SD across active channels: the positive and negative flow plateaus of the oscillatory signal (Q+ and Q−), peak-to-peak flow (P–P), temperature, and their CVs. Below it, **Live Flow & Temperature** plots the four channels, and **Channel Summary** lists the same values for each channel. The tabs along the top open the other subsystems.
+*All dashboard screenshots show illustrative dummy data, not experimental results.*
+
+**Home tab, during a run.** The status bar along the top shows the run state, whether the OT-2 and flow board are connected, sensor health, elapsed and estimated experiment time, **Stop**, and the heater and pump power switches. **Key metrics** gives the mean ± SD across active channels: the positive and negative flow plateaus of the oscillatory signal (Q+ and Q−), peak-to-peak flow (P–P), temperature, and their CVs. **Live Flow & Temperature** plots the reciprocating flow and the temperature of all four channels, and **Channel Summary** lists the same values for each channel.
+
+<p align="center">
+  <img src="media/HTDA_Control_Opentrons.png" alt="HTDA control dashboard, Opentrons tab" width="100%">
+</p>
+
+**Opentrons tab.** **Protocol** sets the sampling schedule: equilibration time, interval, number of samples, and sample and media volumes. From these the dashboard calculates the run length and the tips, racks and plates needed. **Deck** places plates and tip racks by drag and drop, then asks for the layout to be confirmed on the robot. **Calibration tests** run single operations (tip, lid, resin block, sampling, media refill, one full cycle), each with a downloadable protocol. **Run** generates the protocol, uploads it to the OT-2, and highlights the current step while it runs. It can be paused, resumed or stopped.
+
+<p align="center">
+  <img src="media/HTDA_Control_PlateReader.png" alt="HTDA control dashboard, Plate Reader tab" width="100%">
+</p>
+
+**Plate Reader tab.** The live status panel shows the link, reader state and tray, and opens and closes the tray. **Protocol** sets one or more wavelengths and the block of wells to read, starts the endpoint absorbance read, and downloads the CSV. **Results** draws the plate as a heat map. In this example, rows A–D are channels 1–4 sampled over 12 time points, row E is a standard curve, and row F holds blanks.
 
 1. **Camera and live-streaming:** a Raspberry Pi camera streams the bench live to the **Livestream** tab. Every viewer shares one stream, and focus and exposure can be changed while it runs.
 2. **OT-2 control:** the **Opentrons** tab plans an experiment, generates the protocol and edits it, uploads it, then runs, pauses or stops it with live progress. A calibration test bank is included.
